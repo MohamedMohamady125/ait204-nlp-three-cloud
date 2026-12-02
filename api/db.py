@@ -37,10 +37,11 @@ def ping() -> bool:
 
 
 def serving_experiment_id() -> str | None:
-    """The best fine-tuned run on the leaderboard."""
+    """The run whose checkpoint is actually deployed: the best-by-
+    validation experiment, stamped with a checkpoint_path."""
     res = (nlp().table("experiments").select("id")
-           .neq("base_model", "zero_shot")
-           .order("headline_metric", desc=True).limit(1).execute())
+           .filter("checkpoint_path", "not.is", "null")
+           .order("created_at", desc=True).limit(1).execute())
     return res.data[0]["id"] if res.data else None
 
 
