@@ -7,7 +7,7 @@
 **Hosting note:** The FastAPI service runs on Railway instead of Render.com. My Render account was auto-suspended at signup before any deploy; an appeal is filed. A ready `render.yaml` deploys the identical Docker service to Render once the account is restored.
 **Supabase project ref:** `miegngdzxmipbnldwrbn` (tables in the dedicated `nlp` schema; the free tier caps active projects at two, so this assignment shares the project with its own isolated schema)
 **Migration:** [`db/migrations/001_init.sql`](db/migrations/001_init.sql)
-**Product Presentation (video):** (link added after recording)
+**Product Presentation (video):** https://www.loom.com/share/35071a922cea4bf3ad09c9adebed11d4
 **Engineering Report:** in this README, [Engineering Report](#engineering-report) below
 **Interactive docs:** https://api-production-88c9d19d.up.railway.app/docs
 **For FleetDeck builders:** base URL above; read `GET /experiments`, `GET /metrics`, and the anon-key PostgREST `predictions` table (header `Accept-Profile: nlp`). CORS is open for GET.
