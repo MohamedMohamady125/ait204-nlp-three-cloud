@@ -124,6 +124,18 @@ hyperparameters. For a narrow, high-volume, latency-sensitive task
 with abundant labeled data, the small fine-tuned model wins on all
 three axes the customer named.
 
+**Reproducible by design:** the customer's last requirement was that
+a future engineer can reproduce this choice. Every row above was
+written by the training scripts themselves at run time, not copied by
+hand: `train/baseline.py` and `train/finetune.py` insert their
+hyperparameters, headline metric, wall-clock duration, and (for the
+winner) the bootstrap interval and checkpoint location into
+`nlp.experiments` the moment each run finishes. The split is seeded,
+the Trainer seed is fixed at 42, and the exact corpus sits in
+`nlp.documents`, so rerunning `python train/finetune.py` regenerates
+the same leaderboard within noise. The decision is an artifact in the
+database, not a memory in an engineer's head.
+
 ### Ethical reflection
 
 The realistic bias risk: the SMS Spam Collection is 2000s-era,
