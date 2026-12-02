@@ -1,0 +1,7 @@
+-r api/requirements.txt
+torch
+datasets==3.2.0
+accelerate
+scikit-learn
+pytest==8.3.4
+httpx==0.28.1
