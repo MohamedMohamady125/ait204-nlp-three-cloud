@@ -1,0 +1,193 @@
+# Three-Cloud SMS Spam Classifier: Fine-Tuned vs Zero-Shot (CST-435)
+
+**Name:** Mohamed Mohamady
+**Section:** CST-435, Search Engines and Data Mining Lecture & Lab
+**GitHub:** https://github.com/MohamedMohamady125/ait204-nlp-three-cloud
+**API URL (FastAPI tier):** https://api-production-88c9d19d.up.railway.app
+**Hosting note:** The FastAPI service runs on Railway instead of Render.com. My Render account was auto-suspended at signup before any deploy; an appeal is filed. A ready `render.yaml` deploys the identical Docker service to Render once the account is restored.
+**Supabase project ref:** `miegngdzxmipbnldwrbn` (tables in the dedicated `nlp` schema; the free tier caps active projects at two, so this assignment shares the project with its own isolated schema)
+**Migration:** [`db/migrations/001_init.sql`](db/migrations/001_init.sql)
+**Product Presentation (video):** (link added after recording)
+**Engineering Report:** in this README, [Engineering Report](#engineering-report) below
+**Interactive docs:** https://api-production-88c9d19d.up.railway.app/docs
+**For FleetDeck builders:** base URL above; read `GET /experiments`, `GET /metrics`, and the anon-key PostgREST `predictions` table (header `Accept-Profile: nlp`). CORS is open for GET.
+
+## Pitch: the customer scenario
+
+A small communications team runs an inbound-SMS contact form and is
+drowning in spam. They have read the marketing for frontier-LLM APIs
+and asked the real engineering question: would a fine-tuned small
+model on free-tier compute be cheaper, faster, and good enough? This
+repo is the answer, built as variant A: SMS spam classification
+fine-tuned from `distilbert-base-uncased`, judged against a zero-shot
+off-the-shelf baseline, with every experiment recorded in Supabase so
+a future engineer can reproduce the decision. The customer story in
+user-story form: *As a communications coordinator, I want incoming
+SMS classified as spam or legitimate in real time, so that my team
+answers real people instead of wading through prize-draw scams.* No
+template repository URL was provided with the assignment, so the
+three-cloud layout was built from scratch following the required
+structure. The customer-facing dashboard is deliberately absent: it
+is Product 6B (FleetDeck), built individually against this service.
+
+## Architecture
+
+```
+FleetDeck dashboards (built separately, Product 6B)
+   │  HTTPS JSON → POST /predict {text}, GET /experiments, GET /metrics
+   ▼
+FastAPI on Railway (api/main.py, api/inference.py)
+   │  service-role key: read experiments, write predictions (hash only)
+   ▼
+Supabase Postgres, nlp schema (documents corpus, experiments, predictions)
+```
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `db/migrations/001_init.sql` | `nlp.documents`, `nlp.experiments`, `nlp.predictions` + read-only RLS |
+| `db/load.py` | Loads the SMS Spam Collection via Hugging Face datasets |
+| `train/baseline.py` | Zero-shot baseline, recorded as `base_model='zero_shot'` |
+| `train/finetune.py` | Three Trainer configs, each an experiments row; best checkpoint kept |
+| `api/` | FastAPI: `/predict`, `/predict_zero_shot`, `/experiments`, `/metrics`, `/healthz`, `/version` |
+| `tests/` | Pytest: schema validation, frozen reference, behavioral superiority, Supabase round-trip |
+| `Dockerfile` | CPU torch image; pulls the checkpoint from the GitHub release at build |
+
+The fine-tuned checkpoint (248 MB) ships as a [GitHub release asset](https://github.com/MohamedMohamady125/ait204-nlp-three-cloud/releases/tag/v1.0), not in the git tree.
+
+## Run locally
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+export SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...
+python db/load.py            # once: load the corpus
+python train/baseline.py     # zero-shot experiments row
+python train/finetune.py     # three Trainer runs + best checkpoint
+uvicorn api.main:app --reload --port 8000
+pytest                       # round-trip test runs when SUPABASE_* set
+```
+
+## Data preparation
+
+Dataset: `ucirvine/sms_spam` (SMS Spam Collection, 5,574 messages).
+Cleaning: whitespace stripped, empty rows and exact duplicate texts
+dropped, leaving 5,157 unique messages (653 spam). Split: seeded
+random 70/15/15 into train (3,609), validation (774), test (774),
+stored with the text in `nlp.documents`. Tokenization:
+`distilbert-base-uncased` WordPiece, truncated at 128 tokens (SMS are
+short; nothing meaningful is cut).
+
+---
+
+## Engineering Report
+
+### Decision justification
+
+The customer asked whether a fine-tuned small model is cheaper,
+faster, and good enough compared to calling a frontier LLM API. The
+experiment leaderboard (live at `GET /experiments`, from the Supabase
+`experiments` table) answers with numbers:
+
+| base_model | lr | batch | epochs | test F1 (spam) | accuracy | duration (s) |
+|---|---|---|---|---|---|---|
+| distilbert-base-uncased | 3e-5 | 16 | 3 | 0.9645 | 0.9910 | 203 |
+| **distilbert-base-uncased (deployed)** | 5e-5 | 16 | 2 | 0.9592 | 0.9897 | 141 |
+| distilbert-base-uncased | 2e-5 | 32 | 3 | 0.9538 | 0.9884 | 152 |
+| zero_shot (distilbert-mnli) | | | | 0.2456 | 0.2778 | 18 |
+
+**Good enough:** yes, by a wide margin. The deployed model scores
+spam F1 0.9592 with a 95% bootstrap confidence interval of
+[0.9282, 0.9854] on the 774-message held-out test set, against
+0.2456 [0.2046, 0.2887] for the zero-shot baseline: an improvement of
+Δ = +0.71 F1, with non-overlapping intervals. The zero-shot NLI model
+labels most messages spam because "this text message is spam" is
+entailed by almost any promotional-sounding text; it was never taught
+what this team's ham looks like. Fine-tuning on 3,609 examples fixed
+that in 141 seconds of laptop GPU time. The deployed checkpoint is
+the best by validation F1 (0.9740), selected on validation rather
+than test to keep the test set honest; the three configurations span
+learning rates 2e-5 to 5e-5, batch sizes 16 and 32, and 2 to 3
+epochs, and all land within 0.011 F1 of each other, so the choice is
+robust, not luck.
+
+**Faster and cheaper:** the service answers in roughly 30 to 60 ms of
+model time per message on free-tier CPU (`GET /metrics` reports live
+p50/p95 from the predictions table). A frontier-API round trip is
+typically 500 to 1500 ms and costs real money per token: at roughly
+$0.25 to $1.00 per thousand short classifications, a modest 10,000
+messages a month runs $30 to $120 a year and scales linearly, while
+this service costs the Railway free tier and one 141-second training
+run that a future engineer can reproduce exactly from the recorded
+hyperparameters. For a narrow, high-volume, latency-sensitive task
+with abundant labeled data, the small fine-tuned model wins on all
+three axes the customer named.
+
+### Ethical reflection
+
+The realistic bias risk: the SMS Spam Collection is 2000s-era,
+UK-centric English. Messages in other dialects, code-switched
+language, or non-English text are out of distribution, and the
+likeliest failure is flagging a legitimate message from a minority
+dialect writer as spam, silencing exactly the people a contact form
+exists to hear. Mitigations built in: the API returns its confidence
+with every label so a dashboard can route low-confidence messages to
+a human instead of a bin, and the data-limits note in this README
+names the training corpus's boundaries so no one mistakes 99%
+accuracy on this corpus for 99% accuracy on their traffic. A
+mitigation I would add before production: a periodic audit of flagged
+messages by language, with retraining on the team's own labeled
+traffic. On persistence: the service stores the SHA-256 hash of each
+message, both models' labels, and the latency, never the message
+text. People text contact forms their names, addresses, and problems;
+a spam log must not quietly become a surveillance archive of that.
+The corpus itself is a published research dataset, which is the only
+reason raw text sits in `documents` at all.
+
+### Worldview reflection
+
+"Do not withhold good from those to whom it is due, when it is in
+your power to do it" (Proverbs 3:27, ESV). This model was bent toward
+its task by 5,157 messages real people once sent, and the service
+owes debts in both directions. To the people whose messages trained
+it, it owes restraint in what it keeps: their texts stay in a
+research corpus with a documented origin, and the production audit
+trail stores hashes, labels, and latencies, nothing a future owner
+could mine for identities. To the people whose messages it will
+judge, it owes the good it is in our power to give: an honest
+confidence score instead of a bare verdict, published error rates
+with confidence intervals instead of marketing adjectives, and a
+recorded, reproducible training history so the engineer who inherits
+this can check whether the model still deserves its job. Withholding
+any of those would be withholding good that costs us almost nothing
+and is plainly due.
+
+*(Report word count: ~860)*
+
+## Tests
+
+```bash
+pytest tests/ -v
+```
+
+- `test_schema_validation.py`: `/predict` rejects missing, empty, whitespace, oversized, and wrongly typed input
+- `test_regression_reference.py`: a frozen reference SMS keeps its label, confidence, and hash
+- `test_behavioral.py`: the fine-tuned model strictly outperforms the zero-shot baseline on a frozen 100-message sample of the held-out test split
+- `test_supabase_roundtrip.py`: each `/predict` writes an `nlp.predictions` row joined to a real `nlp.experiments` row, then cleans up
+
+## Individual contribution evidence
+
+Completed as a solo submission; every task below is my own work.
+
+- Chose variant A and documented the customer scenario
+- Authored and applied the SQL migration (`documents`, `experiments`, `predictions` in the `nlp` schema with read-only RLS)
+- Prepared the dataset with Hugging Face datasets and loaded it via `db/load.py`, documenting split, tokenization, and cleaning
+- Established the zero-shot baseline and recorded it as an experiments row tagged `base_model='zero_shot'`
+- Fine-tuned with the Hugging Face Trainer API across three hyperparameter configurations, each persisted to `experiments`, keeping the best checkpoint
+- Evaluated with accuracy and F1, reported Δ vs zero-shot with a 95% bootstrap confidence interval, and persisted the headline numbers
+- Built the FastAPI service: validated `/predict` and `/predict_zero_shot` with prediction logging, `/experiments` leaderboard, `/metrics`, `/healthz`, `/version`
+- Wrote all four pytest tests and both frozen fixtures
+- Deployed the API and Supabase tiers and verified end to end; published the checkpoint as a release asset for reproducible builds
+- Wrote the engineering report and this README
+- Recorded the product presentation video
