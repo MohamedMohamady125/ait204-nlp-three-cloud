@@ -10,6 +10,7 @@
 **Product Presentation (video):** https://www.loom.com/share/35071a922cea4bf3ad09c9adebed11d4
 **Engineering Report:** in this README, [Engineering Report](#engineering-report) below
 **Interactive docs:** https://api-production-88c9d19d.up.railway.app/docs
+**FineTuneFleet dashboard (Product 6B):** (Streamlit URL added after deploy); code in [`ui/app.py`](ui/app.py)
 **For FleetDeck builders:** base URL above; read `GET /experiments`, `GET /metrics`, and the anon-key PostgREST `predictions` table (header `Accept-Profile: nlp`). CORS is open for GET.
 
 ## Pitch: the customer scenario
@@ -187,6 +188,64 @@ pytest tests/ -v
 - `test_regression_reference.py`: a frozen reference SMS keeps its label, confidence, and hash
 - `test_behavioral.py`: the fine-tuned model strictly outperforms the zero-shot baseline on a frozen 100-message sample of the held-out test split
 - `test_supabase_roundtrip.py`: each `/predict` writes an `nlp.predictions` row joined to a real `nlp.experiments` row, then cleans up
+
+## FineTuneFleet Dashboard (Product 6B, individual)
+
+The customer-facing tier lives in [`ui/app.py`](ui/app.py) and
+deploys to Streamlit Community Cloud. It targets this repository's
+deployed Railway service
+(https://api-production-88c9d19d.up.railway.app) and this Supabase
+project (`miegngdzxmipbnldwrbn`, `nlp` schema).
+
+**Secrets:** the API base URL and the Supabase anon key are read from
+Streamlit secrets (`.streamlit/secrets.toml` locally, the Streamlit
+Cloud secrets manager when deployed). No key is committed; the
+service-role key never appears in the Streamlit tier.
+
+**Boundary verification:** the Streamlit tier loads no model weights
+and issues no SQL writes. Every prediction crosses the network to
+FastAPI (`/predict`, `/predict_zero_shot`); every Supabase write
+happens server-side with the service-role key. The dashboard's only
+Supabase access is anon-key SELECTs on `experiments` and
+`predictions`. It degrades gracefully: cold starts and outages
+surface as errors, never as stale or fabricated predictions.
+
+**Tabs:** Concepts (MLM, CLM, span corruption, contrastive
+pre-training in LaTeX), Try It (side-by-side outputs, logged
+server-side), Experiment Leaderboard (anon-key view with the 95%
+bootstrap CI beside the headline metric), Cost & Latency (fixed
+batch, measured server-side latency, frontier-cost assumptions on the
+same screen), Model Card.
+
+### Deployment Reflection
+
+Cheaper, faster, and good enough: yes. The fine-tuned model scores
+spam F1 0.9592 with a 95% bootstrap confidence interval of [0.9282,
+0.9854] against the zero-shot baseline's 0.2456 [0.2046, 0.2887], a
+gain of +0.71 with non-overlapping intervals; measured server-side
+latency sits at tens of milliseconds once warm (p95 58 ms in the live
+metrics), against 500 to 1500 ms typical for a frontier API; and the
+marginal cost per message is zero on free-tier CPU against roughly
+$0.0005 per message, about $5 per month at the team's 10,000-message
+volume.
+
+One presentation choice changes how convincing this looks: the Try It
+tab runs the customer's own message through both models side by side,
+rather than only showing aggregate metrics. A manager who watches the
+zero-shot baseline call their own legitimate message spam while the
+fine-tuned model gets it right needs no statistics lecture; the
+leaderboard then confirms the anecdote is the rule.
+
+The number I was tempted to leave off is the cold-start latency. The
+warm median makes the speed story look clean, and the first request
+after an idle period can take over a second, which muddies it. I kept
+the full latency distribution, cold starts included, because the
+communications team will hit those cold starts every morning, and a
+cost case built on the flattering half of the data would not survive
+its first week in production. Counting the true cost before making
+the claim is the posture Scripture commends: "For which of you,
+desiring to build a tower, does not first sit down and count the
+cost, whether he has enough to complete it?" (Luke 14:28, ESV).
 
 ## Individual contribution evidence
 
