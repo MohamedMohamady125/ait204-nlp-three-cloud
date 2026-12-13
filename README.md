@@ -114,17 +114,24 @@ learning rates 2e-5 to 5e-5, batch sizes 16 and 32, and 2 to 3
 epochs, and all land within 0.011 F1 of each other, so the choice is
 robust, not luck.
 
-**Faster and cheaper:** the service answers in roughly 30 to 60 ms of
-model time per message on free-tier CPU (`GET /metrics` reports live
-p50/p95 from the predictions table). A frontier-API round trip is
-typically 500 to 1500 ms and costs real money per token: at roughly
-$0.25 to $1.00 per thousand short classifications, a modest 10,000
-messages a month runs $30 to $120 a year and scales linearly, while
-this service costs the Railway free tier and one 141-second training
-run that a future engineer can reproduce exactly from the recorded
-hyperparameters. For a narrow, high-volume, latency-sensitive task
-with abundant labeled data, the small fine-tuned model wins on all
-three axes the customer named.
+**Faster and cheaper:** the measured numbers, not estimates: warm
+requests answer in roughly 90 to 300 ms of model time on free-tier
+CPU, the live median across all logged calls is 260 ms, and the p95
+is 2.3 s because it includes cold starts after idle periods
+(`GET /metrics` reports these live from the predictions table). A
+frontier-API round trip is assumed at 500 to 1500 ms, typical for a
+hosted API over the public internet. On price, named and dated:
+Anthropic's list prices in November 2026 are $0.10 per million input
+tokens and $0.50 per million output tokens for Claude Haiku 5.5, and
+$2.00 / $10.00 for Claude Sonnet 5.5. At roughly 150 prompt tokens
+and 10 output tokens per classification, that is $0.00002 to $0.0004
+per message, or $0.20 to $4.00 per month at the team's 10,000
+messages, against $0 marginal cost here plus one 141-second training
+run. Honestly stated, the frontier dollar bill at this volume is
+small; the decisive advantages of the fine-tuned model are the warm
+latency, the fact that message text never leaves the team's
+infrastructure for a third party, and a training history a future
+engineer can rerun from the recorded hyperparameters.
 
 **Reproducible by design:** the customer's last requirement was that
 a future engineer can reproduce this choice. Every row above was
@@ -385,12 +392,13 @@ same screen), Model Card.
 Cheaper, faster, and good enough: yes. The fine-tuned model scores
 spam F1 0.9592 with a 95% bootstrap confidence interval of [0.9282,
 0.9854] against the zero-shot baseline's 0.2456 [0.2046, 0.2887], a
-gain of +0.71 with non-overlapping intervals; measured server-side
-latency sits at tens of milliseconds once warm (p95 58 ms in the live
-metrics), against 500 to 1500 ms typical for a frontier API; and the
-marginal cost per message is zero on free-tier CPU against roughly
-$0.0005 per message, about $5 per month at the team's 10,000-message
-volume.
+gain of +0.71 with non-overlapping intervals. Measured server-side
+latency: warm calls run 90 to 300 ms, the live median is 260 ms, and
+the p95 is 2.3 s because it includes cold starts, against 500 to
+1500 ms assumed for a hosted frontier API. Marginal cost is $0 on
+free-tier CPU against $0.20 to $4.00 per month at 10,000 messages
+(Claude Haiku 5.5 at $0.10/$0.50 per million tokens, Claude Sonnet
+5.5 at $2/$10, Anthropic list prices, November 2026).
 
 One presentation choice changes how convincing this looks: the Try It
 tab runs the customer's own message through both models side by side,
@@ -400,12 +408,13 @@ fine-tuned model gets it right needs no statistics lecture; the
 leaderboard then confirms the anecdote is the rule.
 
 The number I was tempted to leave off is the cold-start latency. The
-warm median makes the speed story look clean, and the first request
-after an idle period can take over a second, which muddies it. I kept
-the full latency distribution, cold starts included, because the
-communications team will hit those cold starts every morning, and a
-cost case built on the flattering half of the data would not survive
-its first week in production. Counting the true cost before making
+warm numbers make the speed story look clean, and the first request
+after an idle period runs over two seconds (the 2.3 s p95 above),
+which muddies it. I kept the full latency distribution, cold starts
+included, and I state plainly that the frontier bill at this volume
+is small, because the communications team will hit those cold starts
+every morning, and a cost case built on the flattering half of the
+data would not survive its first week in production. Counting the true cost before making
 the claim is the posture Scripture commends: "For which of you,
 desiring to build a tower, does not first sit down and count the
 cost, whether he has enough to complete it?" (Luke 14:28, ESV).

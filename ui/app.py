@@ -291,24 +291,31 @@ with tab_cost:
 
         st.subheader("The cost story")
         monthly = 10_000
-        frontier_per_msg = 0.0005   # USD, assumptions below
+        in_tok, out_tok = 150, 10
+        # Anthropic list prices per million tokens, November 2026
+        haiku = (in_tok * 0.10 + out_tok * 0.50) / 1e6
+        sonnet = (in_tok * 2.00 + out_tok * 10.00) / 1e6
         st.markdown(f"""
-| | Fine-tuned small model (this service) | Frontier LLM API |
-|---|---|---|
-| Marginal cost per message | $0 (free-tier CPU) | ~${frontier_per_msg:.4f} |
-| At {monthly:,} messages/month | $0 | ~${monthly * frontier_per_msg:,.0f}/month |
-| Median latency | {p50:.0f} ms measured | 500 to 1500 ms typical |
-| One-time training cost | 141 s on a laptop GPU | none |
+| | This service | Claude Haiku 5.5 | Claude Sonnet 5.5 |
+|---|---|---|---|
+| Price basis | free-tier CPU | $0.10 / $0.50 per MTok | $2.00 / $10.00 per MTok |
+| Marginal cost per message | $0 | ${haiku:.5f} | ${sonnet:.4f} |
+| At {monthly:,} messages/month | $0 | ${monthly * haiku:,.2f} | ${monthly * sonnet:,.2f} |
+| Median latency | {p50:.0f} ms measured | 500 to 1500 ms assumed | 500 to 1500 ms assumed |
+| One-time training cost | 141 s on a laptop GPU | none | none |
 """)
         st.caption(
-            "Assumptions behind the frontier estimate, stated with the "
-            "estimate: a budget-tier frontier model at roughly $0.15 "
-            "per million input tokens and $0.60 per million output "
-            "tokens, with about 150 prompt tokens and 10 output tokens "
-            "per classification, plus typical network round-trip time "
-            "for a hosted API. Prices move; the order of magnitude and "
-            "the latency gap are the point. The small-model side is "
-            "measured, not estimated.")
+            "Assumptions, stated with the estimate: Anthropic list "
+            "prices as of November 2026 (Claude Haiku 5.5 at $0.10 "
+            "per million input tokens and $0.50 per million output, "
+            "Claude Sonnet 5.5 at $2.00 and $10.00), about 150 prompt "
+            "tokens and 10 output tokens per classification, and "
+            "typical hosted-API round-trip latency, which was not "
+            "measured here. The small-model column is measured, not "
+            "estimated. Read honestly, the frontier bill at this "
+            "volume is small; the decisive gaps are warm latency, "
+            "message text never leaving this infrastructure, and a "
+            "reproducible training record.")
 
 
 # -------------------------------------------------------------- Model Card
