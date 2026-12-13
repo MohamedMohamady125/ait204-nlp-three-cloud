@@ -401,16 +401,15 @@ free-tier CPU against $0.20 to $4.00 per month at 10,000 messages
 5.5 at $2/$10, Anthropic list prices, November 2026).
 
 One presentation choice changes how convincing this looks: the Try It
-tab runs the customer's own message through both models side by side,
-rather than only showing aggregate metrics. A manager who watches the
-zero-shot baseline call their own legitimate message spam while the
-fine-tuned model gets it right needs no statistics lecture; the
-leaderboard then confirms the anecdote is the rule.
+tab runs the customer's own message through both models side by side
+instead of only showing aggregate metrics. A manager who watches the
+baseline call their own legitimate message spam while the fine-tuned
+model gets it right needs no statistics lecture; the leaderboard then
+confirms the anecdote is the rule.
 
 The number I was tempted to leave off is the cold-start latency. The
 warm numbers make the speed story look clean, and the first request
-after an idle period runs over two seconds (the 2.3 s p95 above),
-which muddies it. I kept the full latency distribution, cold starts
+after an idle period runs over two seconds, which muddies it. I kept the full latency distribution, cold starts
 included, and I state plainly that the frontier bill at this volume
 is small, because the communications team will hit those cold starts
 every morning, and a cost case built on the flattering half of the
