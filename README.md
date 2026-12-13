@@ -72,7 +72,8 @@ pytest                       # round-trip test runs when SUPABASE_* set
 
 ## Data preparation
 
-Dataset: `ucirvine/sms_spam` (SMS Spam Collection, 5,574 messages).
+Dataset: `ucirvine/sms_spam` (SMS Spam Collection, 5,574 messages;
+Almeida, Gómez Hidalgo, & Yamakami, 2011).
 Cleaning: whitespace stripped, empty rows and exact duplicate texts
 dropped, leaving 5,157 unique messages (653 spam). Split: seeded
 random 70/15/15 into train (3,609), validation (774), test (774),
@@ -185,8 +186,10 @@ the numbers cited above.)*
 Four factors moved every number on the leaderboard above, and they
 are the same factors developers manage on any network.
 
-**Data beats architecture.** The zero-shot baseline and the deployed
-model share the same transformer family, yet they sit 0.71 F1 apart.
+**Data beats architecture.** The zero-shot baseline (an NLI
+entailment classifier, following the approach benchmarked by Yin et
+al., 2019) and the deployed model share the same transformer family,
+yet they sit 0.71 F1 apart.
 The only difference is 3,609 in-domain labeled examples. This is the
 central lesson of transfer learning: a pre-trained encoder already
 knows English; supervised examples teach it the task (Devlin et al.,
