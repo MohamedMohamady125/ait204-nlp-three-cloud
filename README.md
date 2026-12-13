@@ -75,8 +75,8 @@ pytest                       # round-trip test runs when SUPABASE_* set
 Dataset: `ucirvine/sms_spam` (SMS Spam Collection, 5,574 messages;
 Almeida, Gómez Hidalgo, & Yamakami, 2011).
 Cleaning: whitespace stripped, empty rows and exact duplicate texts
-dropped, leaving 5,157 unique messages (653 spam). Split: seeded
-random 70/15/15 into train (3,609), validation (774), test (774),
+dropped, leaving 5,160 unique messages (642 spam). Split: seeded
+random 70/15/15 into train (3,611), validation (775), test (774),
 stored with the text in `nlp.documents`. Tokenization:
 `distilbert-base-uncased` WordPiece, truncated at 128 tokens (SMS are
 short; nothing meaningful is cut).
@@ -106,7 +106,7 @@ spam F1 0.9592 with a 95% bootstrap confidence interval of
 Δ = +0.71 F1, with non-overlapping intervals. The zero-shot NLI model
 labels most messages spam because "this text message is spam" is
 entailed by almost any promotional-sounding text; it was never taught
-what this team's ham looks like. Fine-tuning on 3,609 examples fixed
+what this team's ham looks like. Fine-tuning on 3,611 examples fixed
 that in 141 seconds of laptop GPU time. The deployed checkpoint is
 the best by validation F1 (0.9740), selected on validation rather
 than test to keep the test set honest; the three configurations span
@@ -163,7 +163,7 @@ reason raw text sits in `documents` at all.
 
 "Do not withhold good from those to whom it is due, when it is in
 your power to do it" (Proverbs 3:27, ESV). This model was bent toward
-its task by 5,157 messages real people once sent, and the service
+its task by 5,160 messages real people once sent, and the service
 owes debts in both directions. To the people whose messages trained
 it, it owes restraint in what it keeps: their texts stay in a
 research corpus with a documented origin, and the production audit
@@ -190,19 +190,19 @@ are the same factors developers manage on any network.
 entailment classifier, following the approach benchmarked by Yin et
 al., 2019) and the deployed model share the same transformer family,
 yet they sit 0.71 F1 apart.
-The only difference is 3,609 in-domain labeled examples. This is the
+The only difference is 3,611 in-domain labeled examples. This is the
 central lesson of transfer learning: a pre-trained encoder already
 knows English; supervised examples teach it the task (Devlin et al.,
 2019). Data quality mattered as much as quantity: exact duplicate
 messages were dropped before splitting, because a duplicate that
 lands in both train and test leaks the answer and inflates the
-metric. The remaining corpus is 12.7% spam, which dictated the
+metric. The remaining corpus is 12.4% spam, which dictated the
 metric choice below.
 
 **Capacity and transfer.** `distilbert-base-uncased` has 66M
 parameters, distilled from BERT's 110M while retaining about 97% of
 its language-understanding performance at 60% faster inference
-(Sanh et al., 2019). Against 3,609 training examples that is still
+(Sanh et al., 2019). Against 3,611 training examples that is still
 enormous capacity, so the risk is overfitting, not underfitting;
 the short 2 to 3 epoch budget below is the counterweight. During
 fine-tuning the model minimizes cross-entropy over the two classes,
@@ -225,8 +225,8 @@ classifier-head parameters with very different gradient magnitudes,
 and the decoupled $\lambda\theta_t$ term is the regularizer that
 keeps the fine-tuned weights near their pre-trained values.
 
-**The metric must match the data.** With 12.7% spam, a classifier
-that answers "ham" every time scores 87.3% accuracy and catches
+**The metric must match the data.** With 12.4% spam, a classifier
+that answers "ham" every time scores 87.6% accuracy and catches
 nothing. The headline metric is therefore spam-class F1,
 
 $$F_1 = \frac{2PR}{P + R},$$

@@ -17,7 +17,7 @@ consequences, and never the sole reason to silently discard a message.
 
 ## Training data
 SMS Spam Collection (`ucirvine/sms_spam`): 5,574 messages collected
-in the 2000s, largely UK English; 5,157 unique after cleaning (653
+in the 2000s, largely UK English; 5,160 unique after cleaning (642
 spam). Seeded 70/15/15 train/validation/test split, stored in the
 Supabase `documents` table.
 
