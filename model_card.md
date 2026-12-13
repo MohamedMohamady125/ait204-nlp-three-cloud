@@ -6,7 +6,7 @@
   batch 16, 2 epochs, selected by validation F1 (0.9740).
 - **Baseline:** zero-shot `typeform/distilbert-base-uncased-mnli`
   asked "this text message is spam / ham", kept for live comparison.
-- **Developed for:** CST-435 (Search Engines and Data Mining), as the
+- **Developed for:** CST-435 (), as the
   backend of the FineTuneFleet cost-and-quality demo.
 
 ## Intended use

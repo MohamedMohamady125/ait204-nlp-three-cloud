@@ -1,7 +1,7 @@
 # Three-Cloud SMS Spam Classifier: Fine-Tuned vs Zero-Shot (CST-435)
 
 **Name:** Mohamed Mohamady
-**Section:** CST-435, Search Engines and Data Mining Lecture & Lab
+**Section:** CST-435 Lecture & Lab
 **GitHub:** https://github.com/MohamedMohamady125/ait204-nlp-three-cloud
 **API URL (FastAPI tier):** https://api-production-88c9d19d.up.railway.app
 **Hosting note:** The FastAPI service runs on Railway instead of Render.com. My Render account was auto-suspended at signup before any deploy; an appeal is filed. A ready `render.yaml` deploys the identical Docker service to Render once the account is restored.
@@ -176,7 +176,147 @@ this can check whether the model still deserves its job. Withholding
 any of those would be withholding good that costs us almost nothing
 and is plainly due.
 
-*(Report word count: ~860)*
+*(Core report word count: ~860. The two sections below extend the
+report with the neural network performance and tuning analysis behind
+the numbers cited above.)*
+
+### What drives neural network performance
+
+Four factors moved every number on the leaderboard above, and they
+are the same factors developers manage on any network.
+
+**Data beats architecture.** The zero-shot baseline and the deployed
+model share the same transformer family, yet they sit 0.71 F1 apart.
+The only difference is 3,609 in-domain labeled examples. This is the
+central lesson of transfer learning: a pre-trained encoder already
+knows English; supervised examples teach it the task (Devlin et al.,
+2019). Data quality mattered as much as quantity: exact duplicate
+messages were dropped before splitting, because a duplicate that
+lands in both train and test leaks the answer and inflates the
+metric. The remaining corpus is 12.7% spam, which dictated the
+metric choice below.
+
+**Capacity and transfer.** `distilbert-base-uncased` has 66M
+parameters, distilled from BERT's 110M while retaining about 97% of
+its language-understanding performance at 60% faster inference
+(Sanh et al., 2019). Against 3,609 training examples that is still
+enormous capacity, so the risk is overfitting, not underfitting;
+the short 2 to 3 epoch budget below is the counterweight. During
+fine-tuning the model minimizes cross-entropy over the two classes,
+
+$$L = -\frac{1}{N}\sum_{i=1}^{N} \log p_\theta(y_i \mid x_i),$$
+
+and backpropagation adjusts all 66M weights a small step at a time,
+which is why the learning rate is the most dangerous knob: steps
+large enough to learn fast are large enough to destroy the
+pre-trained representations.
+
+**Optimization.** The Trainer uses AdamW, which decouples weight
+decay from the gradient-based update (Loshchilov & Hutter, 2019):
+
+$$\theta_{t+1} = \theta_t - \eta\left(\frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} + \lambda\,\theta_t\right)$$
+
+The per-parameter scaling by $\sqrt{\hat v_t}$ is what lets one
+global learning rate work across embedding, attention, and
+classifier-head parameters with very different gradient magnitudes,
+and the decoupled $\lambda\theta_t$ term is the regularizer that
+keeps the fine-tuned weights near their pre-trained values.
+
+**The metric must match the data.** With 12.7% spam, a classifier
+that answers "ham" every time scores 87.3% accuracy and catches
+nothing. The headline metric is therefore spam-class F1,
+
+$$F_1 = \frac{2PR}{P + R},$$
+
+the harmonic mean of precision and recall, which a do-nothing
+classifier scores 0 on. The implementation is deliberately boring,
+so a future engineer can audit it in one glance:
+
+```python
+def classification_metrics(y_true, y_pred) -> dict:
+    from sklearn.metrics import accuracy_score, f1_score
+    return {
+        "accuracy": round(float(accuracy_score(y_true, y_pred)), 4),
+        "f1_spam": round(float(f1_score(y_true, y_pred, pos_label=1)), 4),
+        "n_test": len(y_true),
+    }
+```
+
+The key developer practices tying these factors together: a seeded
+70/15/15 split so no configuration ever sees the test set during
+development, `torch.manual_seed(42)` before every run so results
+reproduce, truncation at 128 WordPiece tokens chosen from the data
+(SMS are short, so nothing informative is cut), and a bootstrap
+confidence interval so a leaderboard difference can be told apart
+from sampling noise (Efron & Tibshirani, 1993).
+
+### Tuning methodology and when to stop
+
+The generic process for tuning any neural network, as run in this
+repository: establish a baseline first, freeze everything that is
+not being tuned (seed, split, tokenizer, architecture), sweep the
+few hyperparameters that matter most, select on validation data,
+touch the test set exactly once, and quantify the uncertainty of the
+final number. Bengio (2012) ranks the learning rate as the single
+most important hyperparameter, and the BERT authors recommend
+searching 2e-5 to 5e-5 with small batches and 2 to 4 epochs for
+fine-tuning (Devlin et al., 2019). The sweep follows both:
+
+```python
+CONFIGS = [
+    {"lr": 5e-5, "batch_size": 16, "epochs": 2},
+    {"lr": 2e-5, "batch_size": 32, "epochs": 3},
+    {"lr": 3e-5, "batch_size": 16, "epochs": 3},
+]
+```
+
+Each configuration trades the same budget differently. The high
+learning rate with the shortest schedule bets on fast adaptation;
+too much higher (1e-3, say) and fine-tuning catastrophically
+overwrites the pre-trained weights. The low learning rate with the
+larger batch takes fewer, cleaner gradient steps per epoch, since a
+batch of 32 averages more noise out of each gradient estimate, but
+fewer updates risk underfitting the budget. The middle configuration
+splits the difference. Epochs stay at 2 to 3 because the dataset is
+small relative to model capacity: every extra pass increases the
+gap between training loss (which always falls) and validation F1
+(which stalls, then degrades once the model starts memorizing).
+
+Every run writes its hyperparameters, headline metric, and duration
+to `nlp.experiments` before the next run starts, so the tuning
+history is a queryable artifact rather than a terminal scrollback.
+Selection is by validation F1, and only the winner's test metrics
+are reported:
+
+```python
+if f1_val > best["f1_val"]:
+    lo, hi = bootstrap_f1_ci(splits["test"][1], test_pred)
+    best = {"f1_val": f1_val, "id": exp_id, "cfg": cfg,
+            "metrics": {**metrics, "f1_ci95": [lo, hi]}}
+```
+
+What to expect at the end of tuning, and what ending looks like
+here: diminishing returns. The three configurations land at 0.9538,
+0.9592, and 0.9645 test F1, a spread of 0.011, while the 95%
+bootstrap interval on the winner is about 0.057 wide ([0.9282,
+0.9854]). When the differences between configurations are several
+times smaller than the uncertainty of measuring any one of them,
+further search is curve-fitting to noise, and the correct move is to
+stop, keep the validation-selected checkpoint, and spend remaining
+effort on data (more labeled traffic from the customer's own form)
+rather than on hyperparameters. That is the expectation a developer
+should carry into any tuning exercise: a plateau, identified
+statistically, not a magic configuration.
+
+### References
+
+- Almeida, T. A., Gómez Hidalgo, J. M., & Yamakami, A. (2011). Contributions to the study of SMS spam filtering: New collection and results. *Proceedings of the 11th ACM Symposium on Document Engineering*, 259-262.
+- Bengio, Y. (2012). Practical recommendations for gradient-based training of deep architectures. In G. Montavon, G. B. Orr, & K.-R. Müller (Eds.), *Neural Networks: Tricks of the Trade* (2nd ed., pp. 437-478). Springer.
+- Devlin, J., Chang, M.-W., Lee, K., & Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. *Proceedings of NAACL-HLT 2019*, 4171-4186.
+- Efron, B., & Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+- Loshchilov, I., & Hutter, F. (2019). Decoupled weight decay regularization. *International Conference on Learning Representations*.
+- Sanh, V., Debut, L., Chaumond, J., & Wolf, T. (2019). DistilBERT, a distilled version of BERT: Smaller, faster, cheaper and lighter. *arXiv:1910.01108*.
+- Yin, W., Hay, J., & Roth, D. (2019). Benchmarking zero-shot text classification: Datasets, evaluation and entailment approach. *Proceedings of EMNLP-IJCNLP 2019*, 3914-3923.
 
 ## Tests
 
