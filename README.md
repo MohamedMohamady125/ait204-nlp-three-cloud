@@ -285,6 +285,26 @@ small relative to model capacity: every extra pass increases the
 gap between training loss (which always falls) and validation F1
 (which stalls, then degrades once the model starts memorizing).
 
+Two pieces of mathematics make these tradeoffs precise. The
+mini-batch gradient is an estimate of the true gradient from $B$
+sampled examples,
+
+$$\hat g = \frac{1}{B}\sum_{i=1}^{B} \nabla_\theta L_i, \qquad \mathrm{Var}(\hat g) \propto \frac{\sigma^2}{B},$$
+
+so doubling the batch halves the gradient noise but also halves the
+number of updates per epoch: with 3,611 training examples, batch 16
+takes 226 steps per epoch and batch 32 takes 113. The learning rate
+is not constant either. The Trainer's default schedule decays it
+linearly to zero over the total step budget $T$,
+
+$$\eta_t = \eta_0\left(1 - \frac{t}{T}\right),$$
+
+which means batch size and epochs do not just scale the budget, they
+reshape the entire learning-rate trajectory. A tuning sweep over
+(lr, batch, epochs) is therefore a sweep over three coupled
+schedules, which is exactly why they are varied together rather than
+one at a time here.
+
 Every run writes its hyperparameters, headline metric, and duration
 to `nlp.experiments` before the next run starts, so the tuning
 history is a queryable artifact rather than a terminal scrollback.
