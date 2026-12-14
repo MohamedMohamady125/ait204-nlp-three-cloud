@@ -10,7 +10,7 @@
 **Product Presentation (video):** https://www.loom.com/share/35071a922cea4bf3ad09c9adebed11d4
 **Engineering Report:** in this README, [Engineering Report](#engineering-report) below
 **Interactive docs:** https://api-production-88c9d19d.up.railway.app/docs
-**FineTuneFleet dashboard (Product 6B):** (Streamlit URL added after deploy); code in [`ui/app.py`](ui/app.py)
+**FineTuneFleet dashboard (Product 6B):** https://ait204-nlp-three-cloud-fcthrrobeyabsflsblqzb9.streamlit.app (Streamlit Community Cloud); code in [`ui/app.py`](ui/app.py)
 **For FleetDeck builders:** base URL above; read `GET /experiments`, `GET /metrics`, and the anon-key PostgREST `predictions` table (header `Accept-Profile: nlp`). CORS is open for GET.
 
 ## Pitch: the customer scenario
@@ -361,9 +361,11 @@ pytest tests/ -v
 
 ## FineTuneFleet Dashboard (Product 6B, individual)
 
-The customer-facing tier lives in [`ui/app.py`](ui/app.py) and
-deploys to Streamlit Community Cloud. It targets this repository's
-deployed Railway service
+The customer-facing tier lives in [`ui/app.py`](ui/app.py) and is
+deployed on Streamlit Community Cloud at
+https://ait204-nlp-three-cloud-fcthrrobeyabsflsblqzb9.streamlit.app,
+verified against the deployed service, not a local one. It targets
+this repository's deployed Railway service
 (https://api-production-88c9d19d.up.railway.app) and this Supabase
 project (`miegngdzxmipbnldwrbn`, `nlp` schema).
 
