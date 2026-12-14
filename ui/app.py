@@ -298,9 +298,9 @@ with tab_cost:
         st.markdown(f"""
 | | This service | Claude Haiku 5.5 | Claude Sonnet 5.5 |
 |---|---|---|---|
-| Price basis | free-tier CPU | $0.10 / $0.50 per MTok | $2.00 / $10.00 per MTok |
-| Marginal cost per message | $0 | ${haiku:.5f} | ${sonnet:.4f} |
-| At {monthly:,} messages/month | $0 | ${monthly * haiku:,.2f} | ${monthly * sonnet:,.2f} |
+| Price basis | free-tier CPU | \\$0.10 / \\$0.50 per MTok | \\$2.00 / \\$10.00 per MTok |
+| Marginal cost per message | \\$0 | \\${haiku:.5f} | \\${sonnet:.4f} |
+| At {monthly:,} messages/month | \\$0 | \\${monthly * haiku:,.2f} | \\${monthly * sonnet:,.2f} |
 | Median latency | {p50:.0f} ms measured | 500 to 1500 ms assumed | 500 to 1500 ms assumed |
 | One-time training cost | 141 s on a laptop GPU | none | none |
 """)
